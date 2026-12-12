@@ -359,3 +359,26 @@
     form.reset();
   });
 })();
+
+/* ── Light 3D tilt (mouse only) ── */
+(function(){
+  if (!window.matchMedia) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+  var MAX = 6; /* tilt degree: barale effect beshi hobe */
+
+  document.querySelectorAll('.hero-right, .stat, .about-figure .frame, .tl-card, .edu-card').forEach(function(card){
+    card.addEventListener('mousemove', function(e){
+      var r = card.getBoundingClientRect();
+      var px = (e.clientX - r.left) / r.width - .5;
+      var py = (e.clientY - r.top) / r.height - .5;
+      card.style.transition = 'transform .25s ease-out, box-shadow .35s ease';
+      card.style.transform = 'perspective(900px) rotateX(' + (-py * MAX) + 'deg) rotateY(' + (px * MAX) + 'deg) translateY(-4px)';
+    });
+    card.addEventListener('mouseleave', function(){
+      card.style.transition = '';
+      card.style.transform = '';
+    });
+  });
+})();
