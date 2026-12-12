@@ -309,6 +309,7 @@
 /* ── 3D tilt on project cards (slow lerp) ── */
 (function(){
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   document.querySelectorAll('.proj').forEach(function(card){
     var tRX = 0, tRY = 0, cRX = 0, cRY = 0, raf = null;
 
@@ -328,8 +329,8 @@
       var r = card.getBoundingClientRect();
       var px = (e.clientX - r.left) / r.width - .5;
       var py = (e.clientY - r.top) / r.height - .5;
-      tRX = -py * 5;
-      tRY = px * 6;
+      tRX = -py * 9;
+      tRY = px * 10;
       if (!raf) raf = requestAnimationFrame(lerp);
     });
 
@@ -360,25 +361,61 @@
   });
 })();
 
-/* ── Light 3D tilt (mouse only) ── */
+/* ── 3D tilt: desktop = mouse, mobile = scroll ── */
 (function(){
   if (!window.matchMedia) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
 
-  var MAX = 6; /* tilt degree: barale effect beshi hobe */
+  var MAX = 14; /* tilt degree: barale effect beshi hobe */
+  var mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var SEL = '.hero-top, .hero-right, .stat, .about-figure .frame, .about-list li, .skill-row, .tl-card, .edu-card, .contact-shell';
+  if (!mouse) SEL += ', .proj'; /* desktop e .proj er nijer tilt ache */
+  var cards = document.querySelectorAll(SEL);
 
-  document.querySelectorAll('.hero-right, .stat, .about-figure .frame, .tl-card, .edu-card').forEach(function(card){
-    card.addEventListener('mousemove', function(e){
-      var r = card.getBoundingClientRect();
-      var px = (e.clientX - r.left) / r.width - .5;
-      var py = (e.clientY - r.top) / r.height - .5;
-      card.style.transition = 'transform .25s ease-out, box-shadow .35s ease';
-      card.style.transform = 'perspective(900px) rotateX(' + (-py * MAX) + 'deg) rotateY(' + (px * MAX) + 'deg) translateY(-4px)';
+  function hidden(c){ return /(^| )rv(-l|-r|-s)?( |$)/.test(c.className) && !c.classList.contains('in'); }
+
+  /* boro card e kom angle, jate kono part kete na jay */
+  function angle(r){ return MAX * Math.max(.3, Math.min(1, 320 / Math.max(r.width, r.height))); }
+
+  function tilt(c, x, y, lift){
+    c.style.transform = 'perspective(700px) rotateX(' + x + 'deg) rotateY(' + y + 'deg) translateY(' + lift + 'px)';
+  }
+
+  if (mouse){
+    cards.forEach(function(c){
+      c.addEventListener('mousemove', function(e){
+        if (hidden(c)) return;
+        var r = c.getBoundingClientRect(), m = angle(r);
+        c.style.transition = 'transform .2s ease-out, box-shadow .35s ease';
+        tilt(c, -((e.clientY - r.top) / r.height - .5) * m * 2, ((e.clientX - r.left) / r.width - .5) * m * 2, -6);
+      });
+      c.addEventListener('mouseleave', function(){
+        c.style.transition = '';
+        c.style.transform = '';
+      });
     });
-    card.addEventListener('mouseleave', function(){
-      card.style.transition = '';
-      card.style.transform = '';
+    return;
+  }
+
+  var ticking = false;
+  function update(){
+    var vh = window.innerHeight;
+    cards.forEach(function(c, i){
+      if (hidden(c)) return;
+      var r = c.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > vh) return;
+      var p = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / (vh / 2)));
+      var m = angle(r);
+      c.style.transition = 'transform .15s linear, opacity .85s ease';
+      tilt(c, p * m, p * m * (i % 2 ? -.6 : .6), 0);
     });
-  });
+    ticking = false;
+  }
+  function queue(){
+    if (!ticking){ ticking = true; requestAnimationFrame(update); }
+  }
+  window.addEventListener('scroll', queue, { passive:true });
+  window.addEventListener('resize', queue);
+  setTimeout(queue, 900);
+  queue();
 })();
