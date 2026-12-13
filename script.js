@@ -366,7 +366,7 @@
   if (!window.matchMedia) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  var DESKTOP_MAX = 7, MOBILE_MAX = 16; /* tilt degree */
+  var DESKTOP_MAX = 5, MOBILE_MAX = 10; /* tilt degree */
   var touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   var mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var SEL = '.hero-top, .hero-right, .stat, .about-figure .frame, .about-list li, .skill-row, .tl-card, .edu-card, .contact-shell';
