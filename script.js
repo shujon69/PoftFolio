@@ -329,8 +329,8 @@
       var r = card.getBoundingClientRect();
       var px = (e.clientX - r.left) / r.width - .5;
       var py = (e.clientY - r.top) / r.height - .5;
-      tRX = -py * 9;
-      tRY = px * 10;
+      tRX = -py * 5;
+      tRY = px * 6;
       if (!raf) raf = requestAnimationFrame(lerp);
     });
 
@@ -361,59 +361,76 @@
   });
 })();
 
-/* ── 3D tilt: desktop = mouse, mobile = scroll ── */
+/* ── 3D tilt: desktop = mouse, mobile = touch + phone tilt + scroll ── */
 (function(){
   if (!window.matchMedia) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  var MAX = 14; /* tilt degree: barale effect beshi hobe */
+  var DESKTOP_MAX = 7, MOBILE_MAX = 16; /* tilt degree */
+  var touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   var mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var SEL = '.hero-top, .hero-right, .stat, .about-figure .frame, .about-list li, .skill-row, .tl-card, .edu-card, .contact-shell';
   if (!mouse) SEL += ', .proj'; /* desktop e .proj er nijer tilt ache */
   var cards = document.querySelectorAll(SEL);
 
   function hidden(c){ return /(^| )rv(-l|-r|-s)?( |$)/.test(c.className) && !c.classList.contains('in'); }
-
-  /* boro card e kom angle, jate kono part kete na jay */
-  function angle(r){ return MAX * Math.max(.3, Math.min(1, 320 / Math.max(r.width, r.height))); }
-
-  function tilt(c, x, y, lift){
+  function clamp(v){ return Math.max(-1, Math.min(1, v)); }
+  /* boro card e kom angle */
+  function angle(r, max){ return max * Math.max(.35, Math.min(1, 340 / Math.max(r.width, r.height))); }
+  function tilt(c, x, y, lift, speed){
+    c.style.transition = 'transform ' + speed + 's ease-out, opacity .85s ease, box-shadow .35s ease';
     c.style.transform = 'perspective(700px) rotateX(' + x + 'deg) rotateY(' + y + 'deg) translateY(' + lift + 'px)';
+  }
+  /* angul ba mouse je dike, card sei dike helbe */
+  function follow(c, px, py, max){
+    if (hidden(c)) return;
+    var r = c.getBoundingClientRect(), m = angle(r, max);
+    tilt(c, -clamp((py - r.top) / r.height * 2 - 1) * m, clamp((px - r.left) / r.width * 2 - 1) * m, -5, .2);
   }
 
   if (mouse){
     cards.forEach(function(c){
-      c.addEventListener('mousemove', function(e){
-        if (hidden(c)) return;
-        var r = c.getBoundingClientRect(), m = angle(r);
-        c.style.transition = 'transform .2s ease-out, box-shadow .35s ease';
-        tilt(c, -((e.clientY - r.top) / r.height - .5) * m * 2, ((e.clientX - r.left) / r.width - .5) * m * 2, -6);
-      });
-      c.addEventListener('mouseleave', function(){
-        c.style.transition = '';
-        c.style.transform = '';
-      });
+      c.addEventListener('mousemove', function(e){ follow(c, e.clientX, e.clientY, DESKTOP_MAX); });
+      c.addEventListener('mouseleave', function(){ c.style.transition = ''; c.style.transform = ''; });
     });
-    return;
   }
+  if (!touch) return;
 
-  var ticking = false;
+  var gx = 0, gy = 0, held = null, ticking = false;
   function update(){
+    ticking = false;
     var vh = window.innerHeight;
     cards.forEach(function(c, i){
-      if (hidden(c)) return;
+      if (c === held || hidden(c)) return;
       var r = c.getBoundingClientRect();
       if (r.bottom < 0 || r.top > vh) return;
-      var p = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / (vh / 2)));
-      var m = angle(r);
-      c.style.transition = 'transform .15s linear, opacity .85s ease';
-      tilt(c, p * m, p * m * (i % 2 ? -.6 : .6), 0);
+      var p = clamp((r.top + r.height / 2 - vh / 2) / (vh / 2));
+      var m = angle(r, MOBILE_MAX), side = i % 2 ? -1 : 1;
+      tilt(c, clamp(p + gx) * m, clamp(gy + side * (.25 + p * .5)) * m, 0, .2);
     });
-    ticking = false;
   }
   function queue(){
     if (!ticking){ ticking = true; requestAnimationFrame(update); }
   }
+  function press(e){
+    var t = e.touches[0];
+    follow(held, t.clientX, t.clientY, MOBILE_MAX);
+  }
+  cards.forEach(function(c){
+    c.addEventListener('touchstart', function(e){ held = c; press(e); }, { passive:true });
+    c.addEventListener('touchmove', press, { passive:true });
+  });
+  function release(){ held = null; queue(); }
+  window.addEventListener('touchend', release, { passive:true });
+  window.addEventListener('touchcancel', release, { passive:true });
+
+  /* phone kat korle card o kat hobe */
+  window.addEventListener('deviceorientation', function(e){
+    if (e.gamma == null) return;
+    gy = clamp(e.gamma / 25);
+    gx = clamp(((e.beta || 0) - 45) / 30);
+    queue();
+  });
   window.addEventListener('scroll', queue, { passive:true });
   window.addEventListener('resize', queue);
   setTimeout(queue, 900);
